@@ -83,7 +83,7 @@ if(!S){const a=mk("Mood","scale","Vivid",["Awful","Low","Okay","Good","Great"]);
  S={year:0,cur:a.id,trackers:[a,mk("Reading","log","Earthy",STARS),mk("Films","log","Sunset",STARS),mk("Water","check","Ocean",[],"month")],data:{}}}
 S.notes=S.notes||{};S.sort=S.sort||"manual";S.filt=S.filt||"all";S.customPals=S.customPals||{};if(S.askNote===undefined)S.askNote=true;S.folders=S.folders||[];S.folder=S.folder||"";S.theme=S.theme||{mode:"dark",accent:"#5b4b8a"};S.theme.mode="dark";S.theme.custom=null;S.view=S.view||"year";
 S.trackers.forEach(t=>{t.show=t.show||"both";t.folder=t.folder||"";if(t.askNote===undefined)t.askNote=(t.type=="scale"&&S.askNote!==false);if(!t.view)t.view=(t.show=="both"?(S.view||"year"):t.show);if(t.type=="check"){if(t.colors[0]&&t.colors[0].label=="Done")t.colors[0].label="Yes";if(t.colors.length<2)t.colors.push({id:uid(),hex:"#9e9e9e",label:"No",score:0})}});migLog();
-delete S.reminderTime;delete S.reminded;const NOW=new Date();S.year=NOW.getFullYear();S.month=NOW.getMonth();
+const NOW=new Date();S.year=NOW.getFullYear();S.month=NOW.getMonth();
 const openSec={theme:false,trk:false,org:true};
 let tab="track",noteMode=false,sel=null,rate=5,sheetDay=null;
 const T=()=>S.trackers.find(t=>t.id===S.cur);
@@ -127,7 +127,7 @@ function render(){
  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab==tab));
  $("fl").style.display=S.folders.length?"":"none";
  $("fl").innerHTML=[""].concat(S.folders).map(f=>`<button class="chip ${S.folder==f?"on":""}" data-f="${esc(f)}">${f?"📁 "+esc(f):"All"}</button>`).join("");
- $("trk").innerHTML=`<button class="chip" data-sf="1">⇅ Sort${(S.sort!="manual"||S.filt!="all")?" •":""}</button>`+vis().map(t=>{const p=needsToday(t);return `<button class="chip ${t.id==S.cur?"on":""} ${p?"pending":""}" data-t="${t.id}" ${p?`aria-label="${esc(t.name)}: not logged today"`:""}>${esc(t.name)}${p?'<i aria-hidden="true"></i>':''}</button>`}).join("")+`<button class="chip" data-t="+">＋</button>`;
+ $("trk").innerHTML=`<button class="chip" data-sf="1">⇅ Sort${(S.sort!="manual"||S.filt!="all")?" •":""}</button>`+vis().map(t=>{const p=needsToday(t);return `<button class="chip ${t.id==S.cur?"on":""} ${p?"pending":""}" data-t="${t.id}">${esc(t.name)}${p?'<i aria-hidden="true"></i>':""}</button>`}).join("")+`<button class="chip" data-t="+">＋</button>`;
  ({track:rTrack,stats:rStatsTab,set:rSet,save:rSave})[tab]();
 }
 function rTrack(){{const t0=T();if(sel&&!t0.colors.some(c=>c.id==sel))sel=t0.type=="check"?t0.colors[0].id:null}
@@ -184,9 +184,6 @@ function rSet(){
   return `<div class="grp ${f===""?"nof":""}" data-folder="${esc(f)}">${head}<div class="glist">`+items.map(x=>`<div class="orow" data-id="${x.id}"><span class="hd" data-kind="trk">≡</span><span class="n">${esc(x.name)}</span></div>`).join("")+`</div></div>`}).join("")+`</div><button id="af" class="p">＋ New folder</button></details>`;
  $("main").innerHTML=h;
 }
-function needsToday(t){if(t.dailyCheck===false)return false;const val=(S.data[t.id]||{})[todayKey()];return t.type==="log"?!has(t,val):!t.colors.some(c=>c.id===val)}
-let lastDate="";
-function refreshDots(){if(document.visibilityState!=="visible")return;const day=todayKey();if(lastDate&&lastDate!==day)render();lastDate=day;}
 function rSave(){
  $("main").innerHTML=`<div class="card"><b>Saving</b><p><small>Everything saves automatically on this phone as you go. Use the buttons below for a backup you can keep in Google Drive or send to yourself.</small></p>
  <div class="row"><button class="p" id="ex" style="flex:1">Back up or share file</button></div>
@@ -255,6 +252,7 @@ document.addEventListener("click",e=>{const x=e.target.closest("button,.pc,.c"),
 });
 document.addEventListener("toggle",e=>{const s=e.target.dataset&&e.target.dataset.sec;if(s)openSec[s]=e.target.open},true);
 document.addEventListener("change",e=>{const el=e.target,ds=el.dataset;
+ if(el.id=="dailycheck"){T().dailyCheck=el.checked;save();render()}
  if(el.id=="view"){T().view=el.value;if(el.value=="month"){const n=new Date();S.year=n.getFullYear();S.month=n.getMonth()}save();render()}
  if(el.id=="tn"){T().name=el.value||"Tracker";save();render()}
  if(el.id=="ts"){T().show=el.value;save();toast("Saved ✓");render()}
@@ -264,7 +262,6 @@ document.addEventListener("change",e=>{const el=e.target,ds=el.dataset;
  if(el.id=="cp"){cmpP=el.value;render()}
  if(el.id=="sfs"){S.sort=el.value;save();render()}
  if(el.id=="sff"){S.filt=el.value;save();render()}
- if(el.id=="dailycheck"){T().dailyCheck=el.checked;save();render()}
  if(el.id=="an"){T().askNote=el.checked;save()}
  if(el.id=="tm"){S.theme.mode=el.value;S.theme.custom=null;save();render()}
  if(el.id=="acp"){S.theme.accent=el.value;save();render()}
@@ -392,7 +389,10 @@ async function exportData(){const blob=new Blob([JSON.stringify(S)],{type:"appli
  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:"Year in Pixels backup"});return}catch(e){}}
  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=f.name;a.click();toast("Backup downloaded")}
 window.addEventListener("resize",()=>{if(tab=="stats")render()});
+function needsToday(t){if(t.dailyCheck===false)return false;const val=(S.data[t.id]||{})[todayKey()];return t.type==="log"?!has(t,val):!t.colors.some(c=>c.id===val)}
+let lastDay="";
+function refreshDots(){if(document.visibilityState!=="visible")return;const d=todayKey();if(lastDay&&lastDay!==d)render();lastDay=d}
 render();
-setInterval(refreshDots,30000);document.addEventListener("visibilitychange",refreshDots);
+setInterval(refreshDots,30000);document.addEventListener("visibilitychange",refreshDots);refreshDots();
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")==0)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script></body></html>
