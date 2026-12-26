@@ -185,8 +185,8 @@ function rSet(){
  $("main").innerHTML=h;
 }
 function needsToday(t){if(t.dailyCheck===false)return false;const val=(S.data[t.id]||{})[todayKey()];return t.type==="log"?!has(t,val):!t.colors.some(c=>c.id===val)}
-let lastDate=todayKey();
-function refreshDots(){if(document.visibilityState!=="visible")return;const day=todayKey();if(lastDate!==day){lastDate=day;render()}}
+let lastDate="";
+function refreshDots(){if(document.visibilityState!=="visible")return;const day=todayKey();if(lastDate&&lastDate!==day)render();lastDate=day;}
 function rSave(){
  $("main").innerHTML=`<div class="card"><b>Saving</b><p><small>Everything saves automatically on this phone as you go. Use the buttons below for a backup you can keep in Google Drive or send to yourself.</small></p>
  <div class="row"><button class="p" id="ex" style="flex:1">Back up or share file</button></div>
