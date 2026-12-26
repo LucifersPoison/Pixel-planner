@@ -83,7 +83,7 @@ if(!S){const a=mk("Mood","scale","Vivid",["Awful","Low","Okay","Good","Great"]);
  S={year:0,cur:a.id,trackers:[a,mk("Reading","log","Earthy",STARS),mk("Films","log","Sunset",STARS),mk("Water","check","Ocean",[],"month")],data:{}}}
 S.notes=S.notes||{};S.sort=S.sort||"manual";S.filt=S.filt||"all";S.customPals=S.customPals||{};if(S.askNote===undefined)S.askNote=true;S.folders=S.folders||[];S.folder=S.folder||"";S.theme=S.theme||{mode:"dark",accent:"#5b4b8a"};S.theme.mode="dark";S.theme.custom=null;S.view=S.view||"year";
 S.trackers.forEach(t=>{t.show=t.show||"both";t.folder=t.folder||"";if(t.askNote===undefined)t.askNote=(t.type=="scale"&&S.askNote!==false);if(!t.view)t.view=(t.show=="both"?(S.view||"year"):t.show);if(t.type=="check"){if(t.colors[0]&&t.colors[0].label=="Done")t.colors[0].label="Yes";if(t.colors.length<2)t.colors.push({id:uid(),hex:"#9e9e9e",label:"No",score:0})}});migLog();
-const NOW=new Date();S.year=NOW.getFullYear();S.month=NOW.getMonth();
+delete S.reminderTime;delete S.reminded;const NOW=new Date();S.year=NOW.getFullYear();S.month=NOW.getMonth();
 const openSec={theme:false,trk:false,org:true};
 let tab="track",noteMode=false,sel=null,rate=5,sheetDay=null;
 const T=()=>S.trackers.find(t=>t.id===S.cur);
@@ -186,12 +186,12 @@ function rSet(){
 }
 function needsToday(t){if(t.dailyCheck===false)return false;const val=(S.data[t.id]||{})[todayKey()];return t.type==="log"?!has(t,val):!t.colors.some(c=>c.id===val)}
 let lastDate=todayKey();
-function checkReminder(){if(document.visibilityState!=="visible")return;const day=todayKey();if(lastDate!==day){lastDate=day;render()}const n=new Date(), time=String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0");const count=S.trackers.filter(needsToday).length;if(S.reminderTime&&time>=S.reminderTime&&S.reminded!==day&&count){S.reminded=day;save();toast(count===1?"1 tracker still needs today's entry":`${count} trackers still need today's entries`)}}
+function refreshDots(){if(document.visibilityState!=="visible")return;const day=todayKey();if(lastDate!==day){lastDate=day;render()}}
 function rSave(){
  $("main").innerHTML=`<div class="card"><b>Saving</b><p><small>Everything saves automatically on this phone as you go. Use the buttons below for a backup you can keep in Google Drive or send to yourself.</small></p>
  <div class="row"><button class="p" id="ex" style="flex:1">Back up or share file</button></div>
  <div class="row"><button id="im" style="flex:1">Restore from file</button><input type="file" id="fi" hidden accept=".json"></div>
- <div class="row"><button id="pr" style="flex:1">Ask my browser to protect my data</button></div></div><div class="card"><b>In-app reminder</b><label class="row">Time <input type="time" id="remtime" value="${/^\d{2}:\d{2}$/.test(S.reminderTime||"")?S.reminderTime:""}"></label><button id="remoff">Turn off</button><p><small>Uses your phone's local time. Shows once per day while the app is open, or when you open it after the chosen time. It does not notify you while the app is closed.</small></p></div><div class="card"><b>Phone notifications</b><p><small>Get a generic daily reminder even when Pixels is closed.</small></p><label>Reminder time <input id="pushTime" type="time" value="20:00"></label><p><label>Reminder server <input id="pushServer" type="url" placeholder="https://…"></label></p><p><label>Setup code <input id="pushCode" type="password" autocomplete="off"></label></p><div class="row"><button id="pushOn">Enable or update</button><button id="pushTest">Send test</button><button id="pushOff">Turn off</button></div><p id="pushStatus" role="status">${localStorage.getItem('pixels-push')?'Configured on this device.':'Not configured.'}</p></div>`;
+ <div class="row"><button id="pr" style="flex:1">Ask my browser to protect my data</button></div></div>`;
 }
 function openSheet(h){$("sbody").innerHTML=h;$("sheet").classList.add("open")}
 function closeSheet(){keepNote();$("sheet").classList.remove("open");sheetDay=null}
@@ -249,8 +249,6 @@ document.addEventListener("click",e=>{const x=e.target.closest("button,.pc,.c"),
  if(ds.dc){const t=T();t.colors=t.colors.filter(c=>c.id!=ds.dc);save();return render()}
  if(x.id=="af"){const n=prompt("Folder name?");if(n&&!S.folders.includes(n)){S.folders.push(n);save();render()}return}
  if(ds.df!==undefined){const f=S.folders[+ds.df];if(confirm("Delete folder '"+f+"'? The trackers will stay but become unfiled.")){S.folders.splice(+ds.df,1);S.trackers.forEach(t=>{if(t.folder==f)t.folder=""});if(S.folder==f)S.folder="";save();render()}return}
- if(["pushOn","pushOff","pushTest"].includes(x.id))return phonePush(x.id);
- if(x.id=="remoff"){delete S.reminderTime;delete S.reminded;save();return render()}
  if(x.id=="ex")return exportData();
  if(x.id=="im")return $("fi").click();
  if(x.id=="pr"){(navigator.storage&&navigator.storage.persist?navigator.storage.persist():Promise.resolve(false)).then(ok=>toast(ok?"Storage protected ✓":"Your browser declined, so please keep backups"))}
@@ -267,7 +265,6 @@ document.addEventListener("change",e=>{const el=e.target,ds=el.dataset;
  if(el.id=="sfs"){S.sort=el.value;save();render()}
  if(el.id=="sff"){S.filt=el.value;save();render()}
  if(el.id=="dailycheck"){T().dailyCheck=el.checked;save();render()}
- if(el.id=="remtime"){S.reminderTime=el.value;delete S.reminded;save();checkReminder()}
  if(el.id=="an"){T().askNote=el.checked;save()}
  if(el.id=="tm"){S.theme.mode=el.value;S.theme.custom=null;save();render()}
  if(el.id=="acp"){S.theme.accent=el.value;save();render()}
@@ -396,29 +393,6 @@ async function exportData(){const blob=new Blob([JSON.stringify(S)],{type:"appli
  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=f.name;a.click();toast("Backup downloaded")}
 window.addEventListener("resize",()=>{if(tab=="stats")render()});
 render();
-async function phonePush(action){
- const status=$("pushStatus"), stored=JSON.parse(localStorage.getItem('pixels-push')||'null');
- const finish=m=>{if(status.isConnected)status.textContent=m};
- try{
- const enabling=action==='pushOn';const time=$("pushTime").value;
- const base=enabling?$("pushServer").value.trim().replace(/\/$/,''):stored?.base;
- if(!base||new URL(base).protocol!=="https:")throw Error('Enter the HTTPS reminder server and enable notifications first.');
- if(enabling&&stored&&stored.base!==base)throw Error('Turn off the previous reminder server first.');
- const code=enabling?$("pushCode").value.trim():stored.code;
- if(!code||(enabling&&!time))throw Error('Enter the setup code and choose a time.');
- async function req(path,body){const r=await fetch(base+path,body?{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+code},body:JSON.stringify(body)}:{});if(!r.ok)throw Error('Reminder server returned '+r.status+'. Check its address and setup code.');return r.json()}
- if(enabling){
- if(!('Notification' in window)||!navigator.serviceWorker)throw Error('Open the installed app or Chrome to enable notifications.');
- if(await Notification.requestPermission()!=='granted')throw Error('Notification permission was not granted.');
- const reg=await navigator.serviceWorker.getRegistration();if(!reg?.active)throw Error('Reload the app and try again.');
- const {key}=await req('/key');const k=key.replace(/-/g,'+').replace(/_/g,'/');const bytes=Uint8Array.from(atob(k.padEnd(Math.ceil(k.length/4)*4,'=')),c=>c.charCodeAt(0));
- const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
- await req('/schedule',{sub,time,zone:Intl.DateTimeFormat().resolvedOptions().timeZone});
- localStorage.setItem('pixels-push',JSON.stringify({base,code,time}));delete S.reminderTime;save();$("pushCode").value='';finish('Phone notifications enabled for '+time+'.');
- }else if(action==='pushTest'){await req('/test',{});finish('Test sent. Check your notifications.');}
- else{await req('/disable',{});localStorage.removeItem('pixels-push');finish('Phone notifications turned off.');}
- }catch(err){finish(err.message||'Could not reach the reminder server.');}
-}
-setInterval(checkReminder,15000);document.addEventListener("visibilitychange",checkReminder);checkReminder();
+setInterval(refreshDots,30000);document.addEventListener("visibilitychange",refreshDots);
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")==0)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script></body></html>
