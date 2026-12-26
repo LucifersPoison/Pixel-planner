@@ -126,7 +126,7 @@ function render(){
  applyTheme();$("yr").textContent=S.year;
  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab==tab));
  $("fl").style.display=S.folders.length?"":"none";
- $("fl").innerHTML=[""].concat(S.folders).map(f=>`<button class="chip ${S.folder==f?"on":""}" data-f="${esc(f)}">${f?"📁 "+esc(f):"All"}</button>`).join("");
+ $("fl").innerHTML=[""].concat(S.folders).map(f=>{const p=S.trackers.some(t=>(!f||t.folder==f)&&needsToday(t));return `<button class="chip ${S.folder==f?"on":""} ${p?"pending":""}" data-f="${esc(f)}">${f?"📁 "+esc(f):"All"}${p?'<i aria-hidden="true"></i>':""}</button>`}).join("");
  $("trk").innerHTML=`<button class="chip" data-sf="1">⇅ Sort${(S.sort!="manual"||S.filt!="all")?" •":""}</button>`+vis().map(t=>{const p=needsToday(t);return `<button class="chip ${t.id==S.cur?"on":""} ${p?"pending":""}" data-t="${t.id}">${esc(t.name)}${p?'<i aria-hidden="true"></i>':""}</button>`}).join("")+`<button class="chip" data-t="+">＋</button>`;
  ({track:rTrack,stats:rStatsTab,set:rSet,save:rSave})[tab]();
 }
